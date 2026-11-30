@@ -3,7 +3,8 @@ import BalenaAudio from 'balena-audio'
 import SoundAPI from './SoundAPI'
 import SoundConfig from './SoundConfig'
 import { constants } from './constants'
-import { getSdk } from 'balena-sdk'
+import { getBalenaSdk } from './balenaSdk'
+import { getDeviceUuid, isBalena } from './platform'
 import {
   onPlaybackStreamChanged,
   onPlaybackStreamRemoved,
@@ -16,14 +17,13 @@ const { Bonjour }: any = require('bonjour-service')
 
 // balenaSound core
 const config: SoundConfig = new SoundConfig()
-const audioBlock: BalenaAudio = new BalenaAudio(`tcp:${config.device.ip}:4317`)
+// Native installs run PulseAudio on the same host, so loopback is enough
+const audioBlock: BalenaAudio = new BalenaAudio(isBalena() ? `tcp:${config.device.ip}:4317` : 'tcp:127.0.0.1:4317')
 const soundAPI: SoundAPI = new SoundAPI(config, audioBlock)
 config.bindAudioBlock(audioBlock)
 
-// init balenaCloud sdk
-const sdk = getSdk({ apiUrl: 'https://api.balena-cloud.com/' })
-sdk.auth.logout()
-sdk.auth.loginWithToken(process.env.BALENA_API_KEY!) // Asserted by io.balena.features.balena-api: '1'
+// balenaCloud sdk (null when running natively)
+const sdk = getBalenaSdk()
 
 // Fleet communication
 let discoveryOptions: any = {
@@ -40,7 +40,7 @@ async function init() {
   const bonjour = new Bonjour({}, (error: Error) => {
     console.error(`mDNS initialization failed: ${error.message}`)
   })
-  const deviceUuid = process.env.BALENA_DEVICE_UUID
+  const deviceUuid = getDeviceUuid()
   if (deviceUuid) {
     const txt: { uuid: string; device_name?: string; ip_address?: string } = { uuid: deviceUuid }
     const deviceName = getBalenaDeviceName()
@@ -97,7 +97,9 @@ audioBlock.on('play', async (sink: any) => {
 
   // Temporary usage tracking for balenaHub metrics
   try {
-    await sdk.models.device.tags.set(process.env.BALENA_DEVICE_UUID!, 'metrics:play', '') // BALENA_DEVICE_UUID is always present in balenaOS
+    if (sdk) {
+      await sdk.models.device.tags.set(getDeviceUuid()!, 'metrics:play', '')
+    }
   } catch (error) {
     console.log(error.message)
   }

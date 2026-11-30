@@ -6,18 +6,17 @@ import BalenaAudio from 'balena-audio'
 import * as asyncHandler from 'express-async-handler'
 import { constants } from './constants'
 import { restartDevice, rebootDevice, shutdownDevice } from './utils'
-import { getSdk, BalenaSDK } from 'balena-sdk'
+import { getBalenaSdk, BalenaSdkLike } from './balenaSdk'
+import { getDeviceUuid } from './platform'
 import { getPlaybackState, subscribePlaybackState } from './PlaybackState'
 
 export default class SoundAPI {
   private api: Application
-  private sdk: BalenaSDK
+  private sdk: BalenaSdkLike | null
 
   constructor(public config: SoundConfig, public audioBlock: BalenaAudio) {
-    this.sdk = getSdk({ apiUrl: 'https://api.balena-cloud.com/' })
-    this.sdk.auth.logout()
-    this.sdk.auth.loginWithToken(process.env.BALENA_API_KEY!) // Asserted by io.balena.features.balena-api: '1'
-    
+    this.sdk = getBalenaSdk()
+
     this.api = express()
     this.api.use(express.json())
 
@@ -88,9 +87,13 @@ export default class SoundAPI {
     this.api.post('/device/shutdown', asyncHandler(async (_req, res) => res.json(await shutdownDevice())))
     this.api.post('/device/dtoverlay', asyncHandler(async (req, res) => {
       const { dtoverlay } = req.body
+      if (!this.sdk) {
+        res.json({ error: 'Not supported without balenaCloud. Edit dtoverlay in /boot/config.txt (dietpi-config) instead.' })
+        return
+      }
       try {
         console.log(`Applying BALENA_HOST_CONFIG_dtoverlay=${dtoverlay}...`)
-        await this.sdk.models.device.configVar.set(process.env.BALENA_DEVICE_UUID!, 'BALENA_HOST_CONFIG_dtoverlay', dtoverlay) // BALENA_DEVICE_UUID is always present in balenaOS
+        await this.sdk.models.device.configVar.set(getDeviceUuid()!, 'BALENA_HOST_CONFIG_dtoverlay', dtoverlay)
         res.json({ status: 'OK' })
       } catch (error) {
         console.log(error)

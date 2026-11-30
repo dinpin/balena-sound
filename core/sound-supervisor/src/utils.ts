@@ -1,6 +1,7 @@
 import * as os from 'os'
 import * as fs from 'fs'
 import axios, { AxiosResponse } from 'axios'
+import { isBalena, nativeServiceAction, nativePowerAction } from './platform'
 
 export function getBalenaDeviceName(
   env: NodeJS.ProcessEnv = process.env
@@ -49,20 +50,23 @@ export function getIPAddress(): string | null {
   return getIPAddresses()[0] ?? null
 }
 
-export function restartBalenaService(service: string): Promise<AxiosResponse<any>> {
+export function restartBalenaService(service: string): Promise<any> {
   return executeBalenaServiceAction(service, 'restart')
-
 }
 
-export function startBalenaService(service: string): Promise<AxiosResponse<any>> {
+export function startBalenaService(service: string): Promise<any> {
   return executeBalenaServiceAction(service, 'start')
 }
 
-export function stopBalenaService(service: string): Promise<AxiosResponse<any>> {
+export function stopBalenaService(service: string): Promise<any> {
   return executeBalenaServiceAction(service, 'stop')
 }
 
-function executeBalenaServiceAction (service: string, action: string): Promise<AxiosResponse<any>> {
+// On balenaOS this talks to the balena supervisor; natively it maps to systemd units.
+function executeBalenaServiceAction(service: string, action: 'start' | 'stop' | 'restart'): Promise<any> {
+  if (!isBalena()) {
+    return nativeServiceAction(service, action).catch((error: Error) => console.log(error.message))
+  }
   try {
     let url: string = `${process.env.BALENA_SUPERVISOR_ADDRESS}/v2/applications/${process.env.BALENA_APP_ID}/${action}-service?apikey=${process.env.BALENA_SUPERVISOR_API_KEY}`
     return axios.post(url, { serviceName: service })
@@ -72,14 +76,28 @@ function executeBalenaServiceAction (service: string, action: string): Promise<A
   }
 }
 
-export function rebootDevice ():Promise<AxiosResponse<any>> {
+export async function rebootDevice(): Promise<AxiosResponse<any> | { status: string }> {
+  if (!isBalena()) {
+    await nativePowerAction('reboot')
+    return { status: 'OK' }
+  }
   return axios.post(`${process.env.BALENA_SUPERVISOR_ADDRESS}/v1/reboot?apikey=${process.env.BALENA_SUPERVISOR_API_KEY}`)
 }
 
-export function shutdownDevice ():Promise<AxiosResponse<any>> {
+export async function shutdownDevice(): Promise<AxiosResponse<any> | { status: string }> {
+  if (!isBalena()) {
+    await nativePowerAction('poweroff')
+    return { status: 'OK' }
+  }
   return axios.post(`${process.env.BALENA_SUPERVISOR_ADDRESS}/v1/shutdown?apikey=${process.env.BALENA_SUPERVISOR_API_KEY}`)
 }
 
-export function restartDevice ():Promise<AxiosResponse<any>> {
-  return axios.post(`${process.env.BALENA_SUPERVISOR_ADDRESS}/v1/restart?apikey=${process.env.BALENA_SUPERVISOR_API_KEY}`, { appId: process.env.BALENA_APP_ID})
+// balena: restart the application's services. native: restart the whole balena-sound target.
+export async function restartDevice(): Promise<AxiosResponse<any> | { status: string }> {
+  if (!isBalena()) {
+    await nativeServiceAction('stack', 'restart')
+    return { status: 'OK' }
+  }
+  return axios.post(`${process.env.BALENA_SUPERVISOR_ADDRESS}/v1/restart?apikey=${process.env.BALENA_SUPERVISOR_API_KEY}`, { appId: process.env.BALENA_APP_ID })
 }
+

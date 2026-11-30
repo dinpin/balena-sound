@@ -1,4 +1,5 @@
 import { SoundModes } from "./types"
+import { isBalena } from './platform'
 
 function checkInt(s: string | undefined): number | undefined {
   return s ? parseInt(s) : undefined
@@ -7,6 +8,10 @@ function checkInt(s: string | undefined): number | undefined {
 let deviceType: string = process.env.BALENA_DEVICE_TYPE ?? 'unknown'
 
 export function defaultMode(): SoundModes {
+  // Native installs have no BALENA_DEVICE_TYPE: multiroom is the default there (SOUND_MODE overrides)
+  if (!isBalena()) {
+    return SoundModes.MULTI_ROOM
+  }
   return ['raspberry-pi', 'raspberry-pi2', 'unknown'].includes(deviceType) ? SoundModes.STANDALONE : SoundModes.MULTI_ROOM
 }
 
