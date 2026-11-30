@@ -31,7 +31,6 @@ This full-stack test branch uses Soloist in the existing `spotify` service slot,
 
 The following plugins are available to be added to your balenaSound installation:
 
-- UPnP: Universal Plug and Play
 - Tidal Connect: High-quality streaming from Tidal
 - (Work in progress) Roon Bridge: See [PR #388](https://github.com/balena-io-experimental/balena-sound/pull/388)
 
@@ -62,16 +61,3 @@ Tidal Connect requires a Tidal HiFi subscription and supports high-quality audio
 - `SOUND_TIDAL_MQA_PASSTHROUGH`: Enable MQA passthrough (defaults to "false")
 - `SOUND_TIDAL_LOG_LEVEL`: Log level 0-6, where 0=OFF, 3=WARNING, 6=TRACE (defaults to "3")
 - `SOUND_TIDAL_NETIF`: Network interface for device ID (optional, e.g., "wlan0")
-
-### UPnP
-
-To install UPnP plugin add the following to the `sevices` section on your `docker-compose.yml` file:
-
-```
-  upnp:
-    build: ./plugins/upnp
-    restart: on-failure
-    network_mode: host
-    ports:
-      - 49494:49494
-```

@@ -3,7 +3,7 @@
 # Run as root on the device, from an extracted release tarball (see dietpi/make-release.sh):
 #   sudo ./install.sh                      # everything
 #   sudo ./install.sh --skip-airplay2      # AirPlay 1 from apt instead of building AirPlay 2
-#   sudo ./install.sh --skip plex,bluetooth    # leave plugins out (comma separated)
+#   sudo ./install.sh --skip plex,bluetooth # leave plugins out (comma separated)
 #   sudo ./install.sh --uninstall
 # Idempotent: safe to re-run.
 set -euo pipefail
@@ -129,6 +129,9 @@ if ! skipped airplay && [[ $AIRPLAY2 -eq 0 ]]; then ln -sf /usr/bin/shairport-sy
 # ---------------------------------------------------------------- plex-mpv-shim
 if ! skipped plex && [[ ! -x /opt/plex-venv/bin/plex-mpv-shim ]]; then
   log "Installing plex-mpv-shim"
+  python3 -m venv /opt/plex-venv
+  /opt/plex-venv/bin/pip install --no-cache-dir plex-mpv-shim
+fi
 
 # ---------------------------------------------------------------- deploy release files
 # Layout of a release tarball: install.sh update.sh deploy.sh VERSION scripts/ systemd/ config/ supervisor/
@@ -147,3 +150,17 @@ ENABLE=(pulseaudio supervisor audio-route multiroom-server multiroom-client spot
 skipped airplay || ENABLE+=(airplay)
 if ! skipped airplay && [[ $AIRPLAY2 -eq 1 ]]; then ENABLE+=(nqptp); fi
 skipped bluetooth || ENABLE+=(bluetooth)
+skipped plex || ENABLE+=(plex)
+for u in "${UNITS[@]}"; do systemctl disable "balena-sound-$u.service" 2>/dev/null || true; done
+for u in "${ENABLE[@]}"; do systemctl enable "balena-sound-$u.service"; done
+
+if ! grep -q '^SOLOIST_API_KEY=.\+' "$ETC/balena-sound.env"; then
+  echo
+  echo "!! SOLOIST_API_KEY is not set. Spotify will not start until you add it to $ETC/balena-sound.env"
+fi
+echo
+echo "Edit $ETC/local.env (device name, output card), then start everything with:"
+echo "  systemctl start balena-sound.target"
+PORT="$(grep -oP '^SOUND_SUPERVISOR_PORT=\K.*' "$ETC/balena-sound.env" || true)"
+echo "Web UI / API: http://$(hostname).local:${PORT:-80}"
+

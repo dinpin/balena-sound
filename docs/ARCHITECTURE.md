@@ -10,7 +10,7 @@ balenaSound services can be divided in three groups:
 
 - Sound core: `sound-supervisor` and `audio`.
 - Multiroom: `multiroom-server` and `multiroom-client`
-- Plugins: `spotify`, `airplay2`, `bluetooth`, `upnp`, etc.
+- Plugins: `spotify`, `airplay2`, `bluetooth`, etc.
 
 ### Sound core
 
