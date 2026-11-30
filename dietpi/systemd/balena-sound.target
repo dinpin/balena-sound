@@ -1,0 +1,6 @@
+[Unit]
+Description=balenaSound (native) - all services
+Wants=balena-sound-pulseaudio.service balena-sound-supervisor.service balena-sound-audio-route.service
+
+[Install]
+WantedBy=multi-user.target

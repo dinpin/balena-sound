@@ -1,0 +1,16 @@
+[Unit]
+Description=balenaSound Plex cast target (plex-mpv-shim)
+After=balena-sound-audio-route.service network-online.target
+Wants=network-online.target
+PartOf=balena-sound.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/balena-sound/balena-sound.env
+EnvironmentFile=-/etc/balena-sound/local.env
+ExecStart=/opt/balena-sound/scripts/plex.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=balena-sound.target

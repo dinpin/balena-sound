@@ -1,0 +1,8 @@
+[Unit]
+Description=balenaSound self-update (pull from the release channel in /etc/balena-sound/update.conf)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/balena-sound/update.sh --check

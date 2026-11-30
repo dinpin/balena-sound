@@ -1,0 +1,16 @@
+[Unit]
+Description=balenaSound AirPlay (shairport-sync)
+After=balena-sound-audio-route.service avahi-daemon.service balena-sound-nqptp.service
+Wants=avahi-daemon.service
+PartOf=balena-sound.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/balena-sound/balena-sound.env
+EnvironmentFile=-/etc/balena-sound/local.env
+ExecStart=/opt/balena-sound/scripts/airplay.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=balena-sound.target

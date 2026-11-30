@@ -1,0 +1,12 @@
+[Unit]
+Description=balenaSound self-update timer (opt-in: systemctl enable --now balena-sound-update.timer)
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=6h
+# spread the fleet so devices don't all update at once
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

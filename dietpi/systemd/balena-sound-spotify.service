@@ -1,0 +1,16 @@
+[Unit]
+Description=balenaSound Spotify (Soloist)
+After=balena-sound-audio-route.service network-online.target
+Wants=network-online.target
+PartOf=balena-sound.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/balena-sound/balena-sound.env
+EnvironmentFile=-/etc/balena-sound/local.env
+ExecStart=/opt/balena-sound/scripts/soloist.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=balena-sound.target

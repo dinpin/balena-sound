@@ -1,0 +1,13 @@
+[Unit]
+Description=balenaSound PulseAudio (system mode, TCP 127.0.0.1:4317)
+After=sound.target dbus.service bluetooth.service
+PartOf=balena-sound.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/pulseaudio --system --disallow-exit --disallow-module-loading=no --exit-idle-time=-1 --log-target=journal -F /etc/balena-sound/system.pa
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=balena-sound.target

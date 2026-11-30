@@ -1,0 +1,16 @@
+[Unit]
+Description=balenaSound Bluetooth audio sink (bt-agent)
+After=bluetooth.service balena-sound-audio-route.service
+Wants=bluetooth.service
+PartOf=balena-sound.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/balena-sound/balena-sound.env
+EnvironmentFile=-/etc/balena-sound/local.env
+ExecStart=/opt/balena-sound/scripts/bluetooth.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=balena-sound.target

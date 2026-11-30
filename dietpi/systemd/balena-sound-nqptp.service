@@ -1,0 +1,15 @@
+[Unit]
+Description=balenaSound nqptp (PTP clock for AirPlay 2)
+After=network-online.target
+Wants=network-online.target
+Before=balena-sound-airplay.service
+PartOf=balena-sound.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nqptp
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=balena-sound.target

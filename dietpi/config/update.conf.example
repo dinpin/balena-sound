@@ -1,0 +1,3 @@
+# Pull channel for balena-sound-update.timer -> copy to /etc/balena-sound/update.conf
+# Latest GitHub release of this repo that has a balena-sound-dietpi-*.tar.gz(+.sha256) asset.
+UPDATE_REPO=dinpin/balena-sound

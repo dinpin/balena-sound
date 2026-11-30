@@ -1,0 +1,31 @@
+name: DietPi release
+
+# Tag with dietpi-vX.Y.Z to publish balena-sound-dietpi-*.tar.gz (+ .sha256) as a GitHub release.
+# Devices pull it with balena-sound-update.timer, or you push it with dietpi/fleet/fleet.sh.
+on:
+  push:
+    tags: ['dietpi-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build tarball
+        run: ./dietpi/make-release.sh "${GITHUB_REF_NAME#dietpi-}"
+      - name: Test supervisor
+        run: cd core/sound-supervisor && npm test
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/dietpi-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/balena-sound-dietpi-*.tar.gz
+            dist/balena-sound-dietpi-*.tar.gz.sha256

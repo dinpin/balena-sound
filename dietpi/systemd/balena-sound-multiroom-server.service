@@ -1,0 +1,17 @@
+[Unit]
+Description=balenaSound multi-room server (snapserver)
+After=balena-sound-audio-route.service balena-sound-supervisor.service
+PartOf=balena-sound.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/balena-sound/balena-sound.env
+EnvironmentFile=-/etc/balena-sound/local.env
+ExecStart=/opt/balena-sound/scripts/snapserver.sh
+# Replaces the 6h restart loop of the balena image (timeout counts as failure -> restarted)
+RuntimeMaxSec=21600
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=balena-sound.target

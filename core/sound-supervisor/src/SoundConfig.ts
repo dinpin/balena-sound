@@ -1,6 +1,7 @@
 import { getIPAddress } from './utils'
 import { SoundModes } from "./types"
 import { constants } from './constants'
+import { isBalena } from './platform'
 import { startBalenaService, stopBalenaService, restartBalenaService } from './utils'
 import BalenaAudio from 'balena-audio'
 
@@ -35,6 +36,16 @@ export default class SoundConfig {
     restartBalenaService('multiroom-client')
   }
 
+  // balena: move the input loopback using fixed indexes (see TODO below).
+  // native: rebuild the sink graph with the audio-route unit, which picks the right sinks by name.
+  private reroute(sinkInput: number, destSink: number) {
+    if (isBalena()) {
+      this.audioBlock.moveSinkInput(sinkInput, destSink)
+    } else {
+      restartBalenaService('audio-route')
+    }
+  }
+
   // TODO: Fix bug - This won't work if there are USB or DAC sound cards because it currently relies on hardcoded sink|sinkInput indexes
   // sinkInput 0 usually refers to the "balena-sound.input to snapcast|balenaSound.output" loopback
   // sink 2 usually refers to "balenaSound.output" sink
@@ -58,7 +69,7 @@ export default class SoundConfig {
             startBalenaService('upnp')
             startBalenaService('bluetooth')
 
-            this.audioBlock.moveSinkInput(0, 3)
+            this.reroute(0, 3)
             break
           case SoundModes.MULTI_ROOM_CLIENT:
             // stop
@@ -82,7 +93,7 @@ export default class SoundConfig {
             startBalenaService('upnp')
             startBalenaService('bluetooth')
             
-            this.audioBlock.moveSinkInput(0, 2)
+            this.reroute(0, 2)
             break
           default:
             break

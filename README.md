@@ -18,6 +18,12 @@ Running this app is as simple as deploying it to a balenaCloud fleet. You can do
 
 Head over to our [docs](https://balena-sound.pages.dev) for detailed installation and usage instructions, customization options, and more!
 
+### Running without balenaCloud (DietPi)
+
+Prefer plain Linux on low-RAM boards like the Pi Zero 2 W? The full stack (multiroom, Spotify,
+AirPlay, Bluetooth, UPnP, Plex, Home Assistant integration) also runs natively on DietPi under
+systemd, with fleet push/pull updates. See [docs/09-dietpi.md](./docs/09-dietpi.md).
+
 ## Motivation
 
 ![concept](https://raw.githubusercontent.com/balenalabs/balena-sound/master/docs/images/sound.png)

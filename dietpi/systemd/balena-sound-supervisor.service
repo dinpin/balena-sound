@@ -1,0 +1,21 @@
+[Unit]
+Description=balenaSound supervisor (REST API, web UI, Home Assistant mDNS, multiroom fleet sync)
+After=network-online.target balena-sound-pulseaudio.service avahi-daemon.service
+Wants=network-online.target
+PartOf=balena-sound.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/balena-sound/balena-sound.env
+EnvironmentFile=-/etc/balena-sound/local.env
+Environment=NODE_ENV=production
+# Keep the heap small on 512 MB boards
+Environment=NODE_OPTIONS=--max-old-space-size=128
+WorkingDirectory=/opt/balena-sound/supervisor
+ExecStart=/usr/bin/node /opt/balena-sound/supervisor/build/index.js
+Restart=always
+RestartSec=5
+MemoryHigh=192M
+
+[Install]
+WantedBy=balena-sound.target

@@ -1,0 +1,20 @@
+#!/usr/bin/pulseaudio -nF
+# PulseAudio system-mode config for balenaSound on DietPi.
+# The balena-sound.input/.output/snapcast sinks and loopbacks are created at runtime by
+# /opt/balena-sound/scripts/audio-route.sh (equivalent of core/audio/start.sh + balena-sound.pa).
+
+.fail
+# tsched=0 avoids glitches/CPU spikes on small ARM boards
+load-module module-udev-detect tsched=0
+load-module module-native-protocol-unix auth-anonymous=1
+# Local only: all balenaSound plugins and the supervisor run on this host
+load-module module-native-protocol-tcp port=4317 listen=127.0.0.1 auth-ip-acl=127.0.0.0/8 auth-anonymous=1
+load-module module-default-device-restore
+load-module module-always-sink
+load-module module-suspend-on-idle timeout=5
+.ifexists module-bluetooth-policy.so
+load-module module-bluetooth-policy
+.endif
+.ifexists module-bluetooth-discover.so
+load-module module-bluetooth-discover
+.endif

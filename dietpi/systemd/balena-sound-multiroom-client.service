@@ -1,0 +1,15 @@
+[Unit]
+Description=balenaSound multi-room client (snapclient)
+After=balena-sound-audio-route.service balena-sound-supervisor.service
+PartOf=balena-sound.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/balena-sound/balena-sound.env
+EnvironmentFile=-/etc/balena-sound/local.env
+ExecStart=/opt/balena-sound/scripts/snapclient.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=balena-sound.target

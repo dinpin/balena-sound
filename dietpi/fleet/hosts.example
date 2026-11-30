@@ -1,0 +1,6 @@
+# One SSH destination per line, optional ",label". Copy to hosts.txt (gitignored).
+# Anything in ~/.ssh/config works: plain hostnames, Tailscale names (kitchen.tail1234.ts.net),
+# or hosts reached through ProxyJump for devices on other networks.
+kitchen.local,master
+livingroom.local
+bedroom.tail1234.ts.net,remote

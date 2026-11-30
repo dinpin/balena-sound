@@ -1,0 +1,16 @@
+[Unit]
+Description=balenaSound audio routing (balena-sound.input/output/snapcast sinks)
+After=balena-sound-pulseaudio.service balena-sound-supervisor.service
+Requires=balena-sound-pulseaudio.service
+# PartOf pulseaudio: restarted whenever PulseAudio restarts, so the sink graph is rebuilt
+PartOf=balena-sound.target balena-sound-pulseaudio.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/balena-sound/balena-sound.env
+EnvironmentFile=-/etc/balena-sound/local.env
+ExecStart=/opt/balena-sound/scripts/audio-route.sh
+
+[Install]
+WantedBy=balena-sound.target
