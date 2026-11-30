@@ -66,7 +66,6 @@ export default class SoundConfig {
             startBalenaService('multiroom-client')
             startBalenaService('airplay')
             startBalenaService('spotify')
-            startBalenaService('upnp')
             startBalenaService('bluetooth')
 
             this.reroute(0, 3)
@@ -76,7 +75,6 @@ export default class SoundConfig {
             stopBalenaService('multiroom-server')
             stopBalenaService('airplay')
             stopBalenaService('spotify')
-            stopBalenaService('upnp')
             stopBalenaService('bluetooth')
             
             // start
@@ -90,7 +88,6 @@ export default class SoundConfig {
             // start
             startBalenaService('airplay')
             startBalenaService('spotify')
-            startBalenaService('upnp')
             startBalenaService('bluetooth')
             
             this.reroute(0, 2)

@@ -12,7 +12,7 @@ the Raspberry Pi Zero 2 W.
 | spotify | `spotify` (Soloist) |
 | airplay | `airplay` + `nqptp` (AirPlay 2 built from source) |
 | bluetooth | `bluetooth` (bluez + bt-agent) |
-| upnp / plex | `upnp` / `plex` |
+| plex | `plex` |
 
 `balena-sound.target` groups them all. Tidal is not ported (it is disabled in `docker-compose.yml` too).
 
@@ -23,7 +23,7 @@ the Raspberry Pi Zero 2 W.
 2. Get a release tarball (see *Releases*), then on the Pi:
    ```bash
    tar xzf balena-sound-dietpi-<version>.tar.gz && cd balena-sound-dietpi
-   sudo ./install.sh                 # --skip plex,upnp ... / --skip-airplay2 for lighter AirPlay 1
+   sudo ./install.sh                 # --skip plex,bluetooth .../ --skip-airplay2 for lighter AirPlay 1
    ```
    The AirPlay 2 build takes 20-40 minutes on a Zero 2 W (temporary swap is added automatically).
    Use `--skip-airplay2` to install AirPlay 1 from apt instead.
@@ -78,7 +78,7 @@ Both modes use `/opt/balena-sound/update.sh`: verifies sha256, deploys, restarts
 ## Zero 2 W tips
 
 - Keep `gpu_mem=16` in `/boot/config.txt`; enable zram swap via `dietpi-software`.
-- If memory is tight, drop plugins first: `--skip plex,upnp`, then `--skip-airplay2`.
+- If memory is tight, drop plugins first: `--skip plex`, then `--skip-airplay2`.
 - The supervisor is capped (`--max-old-space-size=128`, `MemoryHigh=192M`).
 - Snapserver is restarted every 6 h (`RuntimeMaxSec`), same as the balena image.
 

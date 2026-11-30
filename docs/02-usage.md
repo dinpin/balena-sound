@@ -9,7 +9,6 @@ To connect to your balenaSound device:
 - If using Bluetooth: search for your device on your phone or laptop and pair.
 - If using Airplay: select the balenaSound device from your audio output options.
 - If using Spotify Connect: open Spotify and choose the balenaSound device as an alternate output.
-- If using UPnP: select the balenaSound device from your UPnP app like [BubbleUPnP](https://play.google.com/store/apps/details?id=com.bubblesoft.android.bubbleupnp) (Android) or [JuP&P](https://apps.apple.com/app/jup-p-upnp-player-und-fernbedienung/id1069722311) (IOS).
 
 The `balenaSound <plugin> xxxx` name is used by default, where `xxxx` will be the first 4 characters of the device UUID in the balenaCloud dashboard.
 
@@ -61,7 +60,6 @@ balenaSound has been re-designed to easily allow integration with audio streamin
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Spotify         | [raspotify](https://github.com/dtcooper/raspotify/) Spotify Connect only works with Spotify Premium accounts. Zeroconf authentication via your phone/device Spotify client is supported as well as providing user and password, see [customization](customization#plugins) section for details. |
 | AirPlay2        | [shairport-sync](https://github.com/mikebrady/shairport-sync/)                                                                                                                                                                                                                                  |
-| UPnP            | [gmrenderer-resurrect](https://github.com/hzeller/gmrender-resurrect)                                                                                                                                                                                                                           |
 | Bluetooth       | balena [bluetooth](https://github.com/balenablocks/bluetooth/) and [audio](https://github.com/balenablocks/audio) blocks                                                                                                                                                                        |
 | Soundcard input | Experimental support through the balena [audio](https://github.com/balenablocks/audio) block. Check the [customization](customization#plugins) section to learn how to enable it.                                                                                                               |
 

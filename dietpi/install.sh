@@ -3,7 +3,7 @@
 # Run as root on the device, from an extracted release tarball (see dietpi/make-release.sh):
 #   sudo ./install.sh                      # everything
 #   sudo ./install.sh --skip-airplay2      # AirPlay 1 from apt instead of building AirPlay 2
-#   sudo ./install.sh --skip plex,upnp     # leave plugins out (comma separated)
+#   sudo ./install.sh --skip plex,bluetooth    # leave plugins out (comma separated)
 #   sudo ./install.sh --uninstall
 # Idempotent: safe to re-run.
 set -euo pipefail
@@ -33,7 +33,7 @@ log() { echo -e "\n==> $*"; }
 skipped() { [[ "$SKIP" == *",$1,"* ]]; }
 [[ $EUID -eq 0 ]] || { echo "Run as root." >&2; exit 1; }
 
-UNITS=(pulseaudio supervisor audio-route multiroom-server multiroom-client spotify nqptp airplay bluetooth upnp plex)
+UNITS=(pulseaudio supervisor audio-route multiroom-server multiroom-client spotify nqptp airplay bluetooth plex)
 
 if [[ $UNINSTALL -eq 1 ]]; then
   log "Uninstalling balenaSound (packages and /var/lib/balena-sound are kept)"
@@ -57,8 +57,6 @@ apt-get update
 PKGS=(curl ca-certificates jq rfkill alsa-utils libasound2-plugins avahi-daemon avahi-utils dbus
       pulseaudio pulseaudio-utils nodejs)
 skipped bluetooth || PKGS+=(bluez bluez-tools pulseaudio-module-bluetooth)
-skipped upnp || PKGS+=(gmediarender gstreamer1.0-plugins-base gstreamer1.0-plugins-good
-                       gstreamer1.0-plugins-ugly gstreamer1.0-pulseaudio)
 skipped plex || PKGS+=(python3 python3-venv mpv)
 if ! skipped airplay && [[ $AIRPLAY2 -eq 0 ]]; then PKGS+=(shairport-sync); fi
 apt-get install -y --no-install-recommends "${PKGS[@]}"
@@ -149,21 +147,3 @@ ENABLE=(pulseaudio supervisor audio-route multiroom-server multiroom-client spot
 skipped airplay || ENABLE+=(airplay)
 if ! skipped airplay && [[ $AIRPLAY2 -eq 1 ]]; then ENABLE+=(nqptp); fi
 skipped bluetooth || ENABLE+=(bluetooth)
-skipped upnp || ENABLE+=(upnp)
-skipped plex || ENABLE+=(plex)
-for u in "${UNITS[@]}"; do systemctl disable "balena-sound-$u.service" 2>/dev/null || true; done
-for u in "${ENABLE[@]}"; do systemctl enable "balena-sound-$u.service"; done
-
-if ! grep -q '^SOLOIST_API_KEY=.\+' "$ETC/balena-sound.env"; then
-  echo
-  echo "!! SOLOIST_API_KEY is not set. Spotify will not start until you add it to $ETC/balena-sound.env"
-fi
-echo
-echo "Edit $ETC/local.env (device name, output card), then start everything with:"
-echo "  systemctl start balena-sound.target"
-echo "Web UI / API: http://$(hostname).local:\$(grep -oP '^SOUND_SUPERVISOR_PORT=\\K.*' $ETC/balena-sound.env || echo 80)"
-
-  python3 -m venv /opt/plex-venv
-  /opt/plex-venv/bin/pip install --no-cache-dir plex-mpv-shim
-fi
-
