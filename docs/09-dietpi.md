@@ -23,12 +23,18 @@ One-time, on your Mac: publish a release (needs `gh auth login`; Pis download it
 ./dietpi/release.sh 1.0.0
 cp dietpi/provision/balena-sound.conf.example dietpi/provision/balena-sound.conf   # fill in, gitignored
 ```
-**New Pi** - flash DietPi to the SD card, leave it mounted, then:
+**New Pi** - flash DietPi to the SD card, leave it mounted, then either fill in the ignored
+`dietpi/provision/balena-sound.conf` and run the script, or use its interactive prompts:
+```bash
+./dietpi/provision/prepare-sd.sh --interactive /Volumes/<boot-partition>
+```
+Interactive setup asks for hostname, Wi-Fi, timezone, SSH public key, and balenaSound settings;
+passwords and API keys are entered without echo. Alternatively, keep using a settings file:
 ```bash
 ./dietpi/provision/prepare-sd.sh /Volumes/<boot-partition>
 ```
 Put the card in the Pi and power on. DietPi runs its unattended first-boot setup, then installs
-balenaSound from the latest release and starts it. No SSH, no typing. Progress:
+balenaSound from the latest release and starts it. Progress:
 `ssh root@<host>` then `tail -f /var/log/balena-sound-firstboot.log`.
 The settings file (Soloist key, Wi-Fi) is deleted from the boot partition after use.
 

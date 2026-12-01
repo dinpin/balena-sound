@@ -6,11 +6,92 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-BOOT="${1:?Usage: prepare-sd.sh /Volumes/<boot-partition> [settings-file]}"
-CONF="${2:-$HERE/balena-sound.conf}"
+INTERACTIVE=0
+if [[ "${1:-}" == "--interactive" ]]; then
+  INTERACTIVE=1
+  shift
+fi
+BOOT="${1:?Usage: prepare-sd.sh [--interactive] /Volumes/<boot-partition> [settings-file]}"
 
 [[ -f "$BOOT/dietpi.txt" ]] || { echo "$BOOT does not look like a DietPi boot partition (no dietpi.txt)" >&2; exit 1; }
-[[ -f "$CONF" ]] || { echo "Missing settings file $CONF (copy balena-sound.conf.example)" >&2; exit 1; }
+
+if (( INTERACTIVE )); then
+  [[ $# -eq 1 ]] || { echo "Do not supply a settings file with --interactive" >&2; exit 1; }
+  [[ -t 0 && -t 1 ]] || { echo "--interactive requires a terminal" >&2; exit 1; }
+  CONF="$(mktemp "${TMPDIR:-/tmp}/balena-sound-conf.XXXXXX")"
+  chmod 600 "$CONF"
+  trap 'rm -f "$CONF"' EXIT
+
+  ask() {
+    local label="$1" default="$2"
+    read -r -p "$label [$default]: " ANSWER
+    ANSWER="${ANSWER:-$default}"
+  }
+  ask_secret() {
+    local label="$1"
+    read -r -s -p "$label (leave blank to skip): " ANSWER
+    printf '\n'
+  }
+  yes_no() {
+    local label="$1" default="$2" reply
+    while true; do
+      read -r -p "$label [$default]: " reply
+      reply="${reply:-$default}"
+      case "$reply" in
+        [Yy]|[Yy][Ee][Ss]) ANSWER=1; return ;;
+        [Nn]|[Nn][Oo]) ANSWER=0; return ;;
+        *) echo "Please answer y or n." ;;
+      esac
+    done
+  }
+  save_value() { printf '%s=%s\n' "$1" "$2" >> "$CONF"; }
+
+  echo "Interactive DietPi SD-card setup. Press Enter to accept a default; optional values can be left blank."
+  ask "GitHub release repository (owner/repo)" "dinpin/balena-sound"; save_value UPDATE_REPO "$ANSWER"
+  yes_no "Enable automatic updates (checked about every 6 hours)" y; save_value UPDATE_AUTO "$ANSWER"
+  ask "Device hostname" "balenasound"; save_value HOSTNAME_NEW "$ANSWER"
+  ask "Advertised sound device name" "$ANSWER"; save_value SOUND_DEVICE_NAME "$ANSWER"
+  ask "Timezone (e.g. Europe/London; blank to leave unchanged)" ""; [[ -n "$ANSWER" ]] && save_value TIMEZONE "$ANSWER"
+
+  read -r -p "SSH public key (paste one line; leave blank to skip): " ANSWER
+  [[ -n "$ANSWER" ]] && save_value SSH_PUBKEY "$ANSWER"
+  ask_secret "Root password (optional)"
+  [[ -n "$ANSWER" ]] && save_value ROOT_PASSWORD "$ANSWER"
+
+  yes_no "Will this Pi connect to Wi-Fi? (credentials are saved to the SD card)" n
+  if [[ "$ANSWER" == 1 ]]; then
+    ask "Wi-Fi SSID" ""
+    [[ -n "$ANSWER" ]] || { echo "Wi-Fi SSID cannot be blank when Wi-Fi setup is enabled." >&2; exit 1; }
+    save_value WIFI_SSID "$ANSWER"
+    ask_secret "Wi-Fi password (blank for an open network)"
+    save_value WIFI_KEY "$ANSWER"
+    ask "Wi-Fi country code" "GB"; save_value WIFI_COUNTRY "$ANSWER"
+  fi
+
+  while true; do
+    ask "Sound mode (MULTI_ROOM, MULTI_ROOM_CLIENT, STANDALONE)" "MULTI_ROOM"
+    case "$ANSWER" in MULTI_ROOM|MULTI_ROOM_CLIENT|STANDALONE) break ;; *) echo "Choose one of the listed modes." ;; esac
+  done
+  save_value SOUND_MODE "$ANSWER"
+  while true; do
+    ask "Sound volume (0-100)" "100"
+    if [[ "$ANSWER" =~ ^[0-9]+$ ]] && (( ANSWER <= 100 )); then break; fi
+    echo "Enter a whole number from 0 to 100."
+  done
+  save_value SOUND_VOLUME "$ANSWER"
+  ask "Audio output (e.g. usb, hdmi; blank for automatic)" ""; [[ -n "$ANSWER" ]] && save_value AUDIO_OUTPUT "$ANSWER"
+  ask_secret "Soloist API key (optional)"
+  [[ -n "$ANSWER" ]] && save_value SOLOIST_API_KEY "$ANSWER"
+  ask "Installer options (optional, e.g. --skip plex)" ""; [[ -n "$ANSWER" ]] && save_value INSTALL_ARGS "$ANSWER"
+
+  echo ""
+  echo "Setup values collected (secrets are not shown)."
+  read -r -p "Write setup to the SD card? [y/N]: " ANSWER
+  [[ "$ANSWER" == [Yy] || "$ANSWER" == [Yy][Ee][Ss] ]] || { echo "Cancelled."; exit 1; }
+else
+  CONF="${2:-$HERE/balena-sound.conf}"
+  [[ -f "$CONF" ]] || { echo "Missing settings file $CONF (copy balena-sound.conf.example, or use --interactive)" >&2; exit 1; }
+fi
 # Parse KEY=value literally (never executed): keys/passwords may contain | $ & spaces quotes
 while IFS= read -r line || [[ -n "$line" ]]; do
   line="${line%$'\r'}"
