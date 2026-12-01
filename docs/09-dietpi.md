@@ -45,6 +45,60 @@ use `fleet.sh push` (below).
 Not verified on real hardware yet: the DietPi automation keys were checked against the shipped
 `dietpi.txt`, and `prepare-sd.sh` was tested on a fake boot partition, but no Pi has run the first boot.
 
+## Configuration
+
+Variable names are the balena dashboard names ([customization](./03-customization.md)). Settings
+live in two files on each device; `local.env` is read second, so it wins.
+
+| File | Scope | Typical content |
+|---|---|---|
+| `/etc/balena-sound/balena-sound.env` | fleet-wide | `SOUND_MODE`, `SOUND_MULTIROOM_*`, `SOUND_*_LATENCY`, `SOUND_VOLUME`, `SOLOIST_*`, `SOUND_DISABLE_*` |
+| `/etc/balena-sound/local.env` | this device only, never overwritten | `SOUND_DEVICE_NAME`, `AUDIO_OUTPUT`, `SOUND_ENABLE_SOUNDCARD_INPUT`, `BALENA_DEVICE_UUID`, per-device overrides |
+
+After editing either file: `systemctl restart balena-sound.target`.
+
+### Provisioning file (`balena-sound.conf`)
+
+`prepare-sd.sh` and `fleet.sh bootstrap` read one `KEY=value` file (copy `provision/balena-sound.conf.example`;
+gitignored). It is read **once, at install**. Changing it later does nothing to a Pi that is already set up;
+use `fleet.sh set` or edit the env files.
+
+| In `balena-sound.conf` | Ends up in |
+|---|---|
+| `SOUND_*`, `SOLOIST_*`, `AUDIO_*` | `balena-sound.env` (fleet-wide) |
+| `SOUND_DEVICE_NAME`, `AUDIO_OUTPUT`, `SOUND_ENABLE_SOUNDCARD_INPUT`, `BALENA_DEVICE_UUID` | `local.env` |
+| `LOCAL_<NAME>` (e.g. `LOCAL_SOUND_MODE=MULTI_ROOM_CLIENT`) | `local.env` as `<NAME>` |
+| `UPDATE_REPO`, `UPDATE_AUTO`, `INSTALL_ARGS`, `HOSTNAME_NEW`, `WIFI_*`, `TIMEZONE`, `SSH_PUBKEY`, `ROOT_PASSWORD` | provisioning only |
+
+Values are read literally (never executed), so keys and passwords may contain `| $ & "`.
+`SOUND_MODE` must be `MULTI_ROOM`, `MULTI_ROOM_CLIENT` or `STANDALONE`; anything else aborts provisioning.
+
+### Multiroom
+
+- **Default:** `SOUND_MODE=MULTI_ROOM`. Leave `SOUND_MULTIROOM_MASTER` unset and the device that starts
+  playing announces itself as master over the supervisor's fleet sync; the others follow it. This needs
+  UDP broadcast/multicast between the devices, i.e. the same LAN or VPN segment.
+- **Fixed server:** set `SOUND_MULTIROOM_MASTER=<server IP>` fleet-wide (an **IP**, not a hostname - the
+  supervisor compares it with device IPs; give the server a DHCP reservation). Give the server
+  `LOCAL_SOUND_MODE=MULTI_ROOM` and the others `MULTI_ROOM_CLIENT`.
+- `SOUND_MULTIROOM_DISALLOW_UPDATES=1` keeps the current master even if the fleet announces another.
+- `SOUND_MULTIROOM_LATENCY` (ms) compensates speaker hardware delay. `SOUND_MULTIROOM_POLL_INTERVAL` (s)
+  and `SOUND_COTE_DELAY` (ms) tune the fleet sync. `SOUND_SUPERVISOR_DEBUG=1` enables verbose logs.
+- `POST /mode` changes the mode live but is **not saved**: it reverts to the env file after a restart.
+- Devices on different networks cannot elect a master automatically; use a fixed `SOUND_MULTIROOM_MASTER`
+  that is reachable from all of them (e.g. over Tailscale).
+
+### Changing settings later (from your Mac)
+
+```bash
+./fleet.sh set SOUND_MODE=MULTI_ROOM                              # whole fleet
+./fleet.sh set SOUND_MULTIROOM_MASTER=192.168.1.20                # whole fleet
+./fleet.sh set LOCAL_SOUND_MODE=MULTI_ROOM_CLIENT bedroom.local   # one device's local.env
+./fleet.sh push-config                                            # overwrite every device with fleet.env
+```
+`set` and `push-config` restart `balena-sound.target`. `push-config` replaces `balena-sound.env` on every
+device with your `fleet.env`, so a value added with `set` is lost unless it is also in `fleet.env`.
+
 ## Install on a device (manual)
 
 1. Flash DietPi, enable networking, set the hostname (this becomes the default device name).
