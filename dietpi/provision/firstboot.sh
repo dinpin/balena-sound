@@ -13,6 +13,7 @@ exec > >(tee -a "$LOG") 2>&1
 echo "=== balenaSound provisioning $(date -Is) ==="
 
 [[ -f "$BS_CONF" ]] || { echo "Missing $BS_CONF"; exit 1; }
+KEYS=()
 # Parse KEY=value literally (never executed): keys/passwords may contain | $ & spaces quotes
 while IFS= read -r line || [[ -n "$line" ]]; do
   line="${line%$'\r'}"
@@ -20,6 +21,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   k="${BASH_REMATCH[1]}"; v="${BASH_REMATCH[2]}"
   if [[ "$v" =~ ^\"(.*)\"$ || "$v" =~ ^\'(.*)\'$ ]]; then v="${BASH_REMATCH[1]}"; fi
   export "$k=$v"
+  KEYS+=("$k")
 done < "$BS_CONF"
 
 # KEY=value upsert into an env file (also replaces a commented-out "#KEY=" line)
@@ -66,13 +68,25 @@ echo "Installing release $(cat VERSION)"
 
 ENVF=/etc/balena-sound/balena-sound.env
 LOCALF=/etc/balena-sound/local.env
-for k in SOLOIST_API_KEY SOLOIST_VERBOSE SOUND_MODE SOUND_VOLUME SOUND_INPUT_LATENCY SOUND_OUTPUT_LATENCY \
-         SOUND_MULTIROOM_LATENCY SOUND_MULTIROOM_MASTER SOUND_SUPERVISOR_PORT \
-         SOUND_DISABLE_AIRPLAY SOUND_DISABLE_BLUETOOTH SOUND_DISABLE_PLEX; do
-  [[ -n "${!k:-}" ]] && set_kv "$ENVF" "$k" "${!k}"
+
+# Mode must be valid: a typo would otherwise leave the supervisor in an undefined state
+for m in "${SOUND_MODE:-}" "${LOCAL_SOUND_MODE:-}"; do
+  case "$m" in ""|MULTI_ROOM|MULTI_ROOM_CLIENT|STANDALONE) ;; *) echo "Invalid SOUND_MODE '$m'"; exit 1 ;; esac
 done
-for k in SOUND_DEVICE_NAME AUDIO_OUTPUT SOUND_ENABLE_SOUNDCARD_INPUT BALENA_DEVICE_UUID; do
-  [[ -n "${!k:-}" ]] && set_kv "$LOCALF" "$k" "${!k}"
+
+# Routing of settings:
+#   LOCAL_<NAME>        -> local.env as <NAME>  (this device only, wins over the fleet-wide file)
+#   device-specific     -> local.env            (name, output card, input, HA identity)
+#   SOUND_* SOLOIST_* AUDIO_* -> balena-sound.env (fleet-wide)
+# Everything else in the file (UPDATE_REPO, WIFI_*, INSTALL_ARGS...) is provisioning-only.
+for k in "${KEYS[@]}"; do
+  v="${!k}"
+  [[ -n "$v" ]] || continue
+  case "$k" in
+    LOCAL_*) set_kv "$LOCALF" "${k#LOCAL_}" "$v" ;;
+    SOUND_DEVICE_NAME|AUDIO_OUTPUT|SOUND_ENABLE_SOUNDCARD_INPUT|BALENA_DEVICE_UUID) set_kv "$LOCALF" "$k" "$v" ;;
+    SOUND_*|SOLOIST_*|AUDIO_*) set_kv "$ENVF" "$k" "$v" ;;
+  esac
 done
 
 # Self-updates from GitHub releases (default on when UPDATE_REPO is set; UPDATE_AUTO=0 to opt out)

@@ -9,6 +9,7 @@
 #   fleet.sh rollback [host]
 #   fleet.sh push-config                 # send fleet.env (SOLOIST_API_KEY, SOUND_MODE, ...) to all
 #   fleet.sh set KEY=value [host]        # edit one variable in balena-sound.env and restart
+#   fleet.sh set LOCAL_KEY=value <host>  # same, but in that device's local.env (e.g. LOCAL_SOUND_MODE)
 #   fleet.sh restart <service> [host]    # e.g. spotify, airplay, multiroom-server
 #   fleet.sh logs <host> <service> [lines]
 #
@@ -104,10 +105,14 @@ cmd_set() {
   [[ "$kv" == *=* ]] || die "Usage: set KEY=value [host]"
   key="${kv%%=*}"; val="${kv#*=}"
   [[ "$key" =~ ^[A-Z0-9_]+$ ]] || die "Bad variable name"
+  # LOCAL_<NAME> writes <NAME> to the per-device local.env (use with a host), else the fleet-wide file
+  local file=balena-sound.env
+  if [[ "$key" == LOCAL_* ]]; then key="${key#LOCAL_}"; file=local.env; fi
+  [[ "$key" != SOUND_MODE || "$val" =~ ^(MULTI_ROOM|MULTI_ROOM_CLIENT|STANDALONE)$ ]] || die "Invalid SOUND_MODE"
   for h in $(targets "${2:-}"); do
     echo "== $h"
     # key/value are passed via stdin-safe printf %q to avoid shell injection on the device
-    rssh "$h" "f=/etc/balena-sound/balena-sound.env; grep -v '^#\\?$key=' \$f > \$f.new; printf '%s\\n' $(printf %q "$key=$val") >> \$f.new; mv \$f.new \$f; chmod 600 \$f; systemctl restart balena-sound.target" \
+    rssh "$h" "f=/etc/balena-sound/$file; touch \$f; grep -v '^#\\?$key=' \$f > \$f.new; printf '%s\\n' $(printf %q "$key=$val") >> \$f.new; mv \$f.new \$f; chmod 600 \$f; systemctl restart balena-sound.target" \
       || echo "   skipped (unreachable)"
   done
 }

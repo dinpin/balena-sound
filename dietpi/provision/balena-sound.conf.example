@@ -17,8 +17,19 @@ SOUND_DEVICE_NAME=Kitchen
 #ROOT_PASSWORD=change-me
 #AUDIO_OUTPUT=usb
 
-# --- Fleet-wide balenaSound settings
+# --- Fleet-wide balenaSound settings (-> /etc/balena-sound/balena-sound.env on every device)
+# Any SOUND_*, SOLOIST_* or AUDIO_* variable works, same names as the balena dashboard.
 SOLOIST_API_KEY=
 SOUND_MODE=MULTI_ROOM
 SOUND_VOLUME=100
+#SOUND_MULTIROOM_MASTER=192.168.1.20      # IP of the snapserver every device should follow
+#SOUND_MULTIROOM_DISALLOW_UPDATES=1
+#SOUND_MULTIROOM_LATENCY=0
+#SOUND_INPUT_LATENCY=200
+#SOUND_OUTPUT_LATENCY=200
+#SOUND_DISABLE_PLEX=1
 #INSTALL_ARGS=--skip plex
+
+# --- Per-device override: LOCAL_<NAME> goes to that device's local.env and wins over the above.
+# Typical use: one device is the multiroom server, the rest are clients (this file is per device).
+#LOCAL_SOUND_MODE=MULTI_ROOM_CLIENT
