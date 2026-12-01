@@ -3,6 +3,7 @@
 # host reachable via ~/.ssh/config incl. ProxyJump). Devices that are offline are skipped and
 # reported, so you can re-run later (or let them pull with balena-sound-update.timer).
 #
+#   fleet.sh bootstrap <host> [settings-file]   # first install on a running Pi, fully automatic
 #   fleet.sh status
 #   fleet.sh push <tarball> [--canary host] [--batch N]
 #   fleet.sh rollback [host]
@@ -117,6 +118,50 @@ cmd_restart() {
   for h in $(targets "${2:-}"); do echo "== $h"; rssh "$h" "systemctl restart balena-sound-$svc.service" || echo "   skipped"; done
 }
 
+# Install on a Pi that is already running DietPi/Debian and reachable over SSH.
+#   fleet.sh bootstrap <host> [settings-file] [--tarball <file>]
+# Settings default to ../provision/balena-sound.conf; the device name defaults to the host's name.
+cmd_bootstrap() {
+  local h="${1:?Usage: bootstrap <host> [settings-file] [--tarball file]}" conf="" tarball="" short
+  shift
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --tarball) tarball="${2:?}"; shift 2 ;;
+      *) conf="$1"; shift ;;
+    esac
+  done
+  conf="${conf:-$DIR/../provision/balena-sound.conf}"
+  [[ -f "$conf" ]] || die "Missing settings file $conf (copy provision/balena-sound.conf.example)"
+  short="${h%%.*}"
+  local tmp; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
+  cp "$conf" "$tmp/balena-sound.conf"
+  # per-device name unless the settings file sets one
+  grep -q '^SOUND_DEVICE_NAME=.' "$tmp/balena-sound.conf" || echo "SOUND_DEVICE_NAME=$short" >> "$tmp/balena-sound.conf"
+  scp "${SSH_OPTS[@]}" -q "$DIR/../provision/firstboot.sh" "$tmp/balena-sound.conf" "$SSH_USER@$h:/tmp/" || die "Cannot reach $h"
+  local env="BS_CONF=/tmp/balena-sound.conf"
+  if [[ -n "$tarball" ]]; then
+    scp "${SSH_OPTS[@]}" -q "$tarball" "$tarball.sha256" "$SSH_USER@$h:/tmp/" || die "Cannot copy tarball"
+    env="$env BS_TARBALL=/tmp/$(basename "$tarball")"
+  fi
+  echo "==> Bootstrapping $h (AirPlay 2 build can take 30+ min on a Zero 2 W; log: /var/log/balena-sound-firstboot.log)"
+  # nohup: survives a dropped SSH session. Clear the log first so a re-run can't match an old result.
+  rssh "$h" ": > /var/log/balena-sound-firstboot.log; nohup env $env bash /tmp/firstboot.sh >/dev/null 2>&1 &" || die "Failed to start"
+  local seen=0 out total rc=1
+  while true; do
+    sleep 10
+    # ssh may drop for a moment while services restart: just retry
+    out="$(rssh "$h" 'cat /var/log/balena-sound-firstboot.log' 2>/dev/null)" || continue
+    total=$(wc -l <<<"$out")
+    if (( total > seen )); then sed -n "$((seen + 1)),${total}p" <<<"$out"; seen=$total; fi
+    if grep -q 'provisioning done' <<<"$out"; then rc=0; break; fi
+    if grep -qE 'install.sh failed|^Missing |Checksum mismatch|No dietpi release|Download failed' <<<"$out"; then break; fi
+  done
+  rssh "$h" "rm -f /tmp/balena-sound.conf /tmp/firstboot.sh" || true
+  [[ $rc -eq 0 ]] || die "Bootstrap of $h failed, see the log above"
+  grep -qx "$h" <(hosts) || echo "$h" >> "$HOSTS_FILE"
+  echo "==> $h is up"
+}
+
 cmd_logs() { rssh "${1:?host}" "journalctl -u balena-sound-${2:?service}.service -n ${3:-100} --no-pager"; }
 
 case "${1:-}" in
@@ -127,5 +172,6 @@ case "${1:-}" in
   set) shift; cmd_set "$@" ;;
   restart) shift; cmd_restart "$@" ;;
   logs) shift; cmd_logs "$@" ;;
+  bootstrap) shift; cmd_bootstrap "$@" ;;
   *) sed -n 2,14p "$0"; exit 1 ;;
 esac

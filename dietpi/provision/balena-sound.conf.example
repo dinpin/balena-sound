@@ -1,0 +1,24 @@
+# Settings for prepare-sd.sh / fleet.sh bootstrap. Copy to balena-sound.conf (gitignored).
+# Plain KEY=value, no spaces around "=".
+
+# --- Where releases come from (GitHub repo with published dietpi releases)
+UPDATE_REPO=dinpin/balena-sound
+# Pis check for new releases by themselves (every ~6h). 0 = only update via fleet.sh
+UPDATE_AUTO=1
+
+# --- This device (prepare-sd.sh only)
+HOSTNAME_NEW=kitchen
+SOUND_DEVICE_NAME=Kitchen
+#WIFI_SSID=MyNetwork
+#WIFI_KEY=MyPassword
+#WIFI_COUNTRY=GB
+#TIMEZONE=Europe/London
+#SSH_PUBKEY=ssh-ed25519 AAAA... me@mac
+#ROOT_PASSWORD=change-me
+#AUDIO_OUTPUT=usb
+
+# --- Fleet-wide balenaSound settings
+SOLOIST_API_KEY=
+SOUND_MODE=MULTI_ROOM
+SOUND_VOLUME=100
+#INSTALL_ARGS=--skip plex

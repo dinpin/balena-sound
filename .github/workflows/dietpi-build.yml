@@ -1,0 +1,24 @@
+name: DietPi build
+
+# Build + test only. Publishing is done by ./dietpi/release.sh <version> (gh release create).
+on:
+  push:
+    paths:
+      - 'dietpi/**'
+      - 'core/sound-supervisor/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Shellcheck
+        run: shellcheck -x -S warning dietpi/*.sh dietpi/scripts/*.sh dietpi/provision/*.sh dietpi/fleet/fleet.sh
+      - name: Test supervisor
+        run: cd core/sound-supervisor && npm ci --ignore-scripts && npm test
+      - name: Build release tarball
+        run: ./dietpi/make-release.sh "ci-${GITHUB_SHA::7}"

@@ -16,7 +16,36 @@ the Raspberry Pi Zero 2 W.
 
 `balena-sound.target` groups them all. Tidal is not ported (it is disabled in `docker-compose.yml` too).
 
-## Install on a device
+## Quick start (automatic)
+
+One-time, on your Mac: publish a release (needs `gh auth login`; Pis download it from GitHub):
+```bash
+./dietpi/release.sh 1.0.0
+cp dietpi/provision/balena-sound.conf.example dietpi/provision/balena-sound.conf   # fill in, gitignored
+```
+**New Pi** - flash DietPi to the SD card, leave it mounted, then:
+```bash
+./dietpi/provision/prepare-sd.sh /Volumes/<boot-partition>
+```
+Put the card in the Pi and power on. DietPi runs its unattended first-boot setup, then installs
+balenaSound from the latest release and starts it. No SSH, no typing. Progress:
+`ssh root@<host>` then `tail -f /var/log/balena-sound-firstboot.log`.
+The settings file (Soloist key, Wi-Fi) is deleted from the boot partition after use.
+
+**Pi that is already running** (SSH as root):
+```bash
+./dietpi/fleet/fleet.sh bootstrap kitchen.local
+```
+This installs, configures, starts, and adds the host to `hosts.txt`. The device name defaults to the host name.
+
+**Updates after that:** publish a new release with `./dietpi/release.sh 1.0.1`. Pis with `UPDATE_AUTO=1`
+(the default) pick it up within ~6h and roll back by themselves if unhealthy. To update right now,
+use `fleet.sh push` (below).
+
+Not verified on real hardware yet: the DietPi automation keys were checked against the shipped
+`dietpi.txt`, and `prepare-sd.sh` was tested on a fake boot partition, but no Pi has run the first boot.
+
+## Install on a device (manual)
 
 1. Flash DietPi, enable networking, set the hostname (this becomes the default device name).
    For audio use a USB DAC, I2S DAC or HDMI (the Zero 2 W has no analog jack).
