@@ -28,15 +28,18 @@ cp dietpi/provision/balena-sound.conf.example dietpi/provision/balena-sound.conf
 ```bash
 ./dietpi/provision/prepare-sd.sh --interactive /Volumes/<boot-partition>
 ```
-Interactive setup asks for hostname, Wi-Fi, timezone, SSH public key, and balenaSound settings;
-passwords and API keys are entered without echo. Alternatively, keep using a settings file:
+Interactive setup asks for hostname, Wi-Fi, timezone, SSH public key, sound mode, and balenaSound settings.
+The optional fixed multiroom master prompt accepts an IPv4 address; leave it blank for automatic election.
+Passwords and API keys are entered without echo. Alternatively, keep using a settings file:
 ```bash
 ./dietpi/provision/prepare-sd.sh /Volumes/<boot-partition>
 ```
 Put the card in the Pi and power on. DietPi runs its unattended first-boot setup, then installs
 balenaSound from the latest release and starts it. Progress:
 `ssh root@<host>` then `tail -f /var/log/balena-sound-firstboot.log`.
-The settings file (Soloist key, Wi-Fi) is deleted from the boot partition after use.
+The log is stored persistently at `/var/lib/balena-sound-firstboot.log` (`/var/log/...` is a symlink,
+since DietPi may mount `/var/log` in temporary RAM). The settings file (Soloist key, Wi-Fi) is deleted
+from the boot partition after use.
 
 **Pi that is already running** (SSH as root):
 ```bash

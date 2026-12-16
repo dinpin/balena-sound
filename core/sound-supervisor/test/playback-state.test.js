@@ -5,6 +5,8 @@ const {
   onPlaybackStreamChanged,
   onPlaybackStreamRemoved,
   onPlaybackStreamsChanged,
+  setSnapcastPlaybackState,
+  snapcastStatusIsPlaying,
   subscribePlaybackState
 } = require('../build/PlaybackState')
 
@@ -20,9 +22,16 @@ onPlaybackStreamsChanged([
 assert.strictEqual(getPlaybackState(), false)
 assert.strictEqual(activePlaybackStreams.size, 0)
 
-// An un-corked app stream counts; a loopback never counts as playback.
+// An un-corked app stream counts; a loopback or Snapcast client stream never counts by itself.
+setSnapcastPlaybackState(false)
 onPlaybackStreamChanged({ index: 4, driverName: 'protocol-native.c', unknown4: false })
 onPlaybackStreamChanged({ index: 5, driverName: 'module-loopback.c', unknown4: false })
+onPlaybackStreamChanged({
+  index: 7,
+  driverName: 'protocol-native.c',
+  unknown4: false,
+  properties: [['application.name', 'snapclient'], ['media.name', 'Snapcast stream']]
+})
 assert.strictEqual(getPlaybackState(), true)
 assert.deepStrictEqual(Array.from(activePlaybackStreams), [4])
 
@@ -33,6 +42,18 @@ onPlaybackStreamChanged({ index: 6, driverName: 'protocol-native.c', unknown4: f
 onPlaybackStreamRemoved(6)
 assert.strictEqual(getPlaybackState(), false)
 assert.deepStrictEqual(updates, [false, true, false, true, false])
+
+// Snapcast playback is driven by Server.GetStatus, not an open sink-input stream.
+setSnapcastPlaybackState(true)
+assert.strictEqual(getPlaybackState(), true)
+setSnapcastPlaybackState(false)
+assert.strictEqual(getPlaybackState(), false)
+assert.deepStrictEqual(updates, [false, true, false, true, false, true, false])
+
+assert.strictEqual(snapcastStatusIsPlaying(null), false)
+assert.strictEqual(snapcastStatusIsPlaying({ result: { server: { streams: [{ status: 'idle' }] } } }), false)
+assert.strictEqual(snapcastStatusIsPlaying({ result: { server: { streams: [{ status: 'unknown' }] } } }), false)
+assert.strictEqual(snapcastStatusIsPlaying({ result: { server: { streams: [{ status: 'playing' }] } } }), true)
 
 unsubscribe()
 assert.strictEqual(activePlaybackStreams.size, 0)

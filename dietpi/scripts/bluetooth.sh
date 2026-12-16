@@ -13,7 +13,10 @@ for _ in $(seq 1 20); do
   sleep 1
 done
 
+# Set both the BlueZ display alias and the controller's advertised local name. Some
+# Bluetooth clients show one property while others show the other.
 bluetoothctl system-alias "$SOUND_DEVICE_NAME" >/dev/null 2>&1 || true
+btmgmt name "$SOUND_DEVICE_NAME" >/dev/null 2>&1 || true
 bluetoothctl power on >/dev/null 2>&1 || true
 bluetoothctl discoverable-timeout 0 >/dev/null 2>&1 || true
 bluetoothctl pairable on >/dev/null 2>&1 || true

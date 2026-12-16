@@ -74,6 +74,22 @@ if (( INTERACTIVE )); then
   done
   save_value SOUND_MODE "$ANSWER"
   while true; do
+    ask "Fixed multiroom master IP (blank for automatic election)" ""
+    if [[ -z "$ANSWER" ]]; then
+      break
+    fi
+    if [[ "$ANSWER" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+      valid_ip=1
+      IFS=. read -r -a octets <<< "$ANSWER"
+      for octet in "${octets[@]}"; do
+        (( 10#$octet <= 255 )) || valid_ip=0
+      done
+      if (( valid_ip )); then break; fi
+    fi
+    echo "Enter a valid IPv4 address, or leave blank for automatic election."
+  done
+  [[ -n "$ANSWER" ]] && save_value SOUND_MULTIROOM_MASTER "$ANSWER"
+  while true; do
     ask "Sound volume (0-100)" "100"
     if [[ "$ANSWER" =~ ^[0-9]+$ ]] && (( ANSWER <= 100 )); then break; fi
     echo "Enter a whole number from 0 to 100."

@@ -1,4 +1,5 @@
 import * as cote from 'cote'
+import * as net from 'net'
 import BalenaAudio from 'balena-audio'
 import SoundAPI from './SoundAPI'
 import SoundConfig from './SoundConfig'
@@ -9,6 +10,8 @@ import {
   onPlaybackStreamChanged,
   onPlaybackStreamRemoved,
   onPlaybackStreamsChanged,
+  setSnapcastPlaybackState,
+  snapcastStatusIsPlaying,
   PlaybackStream
 } from './PlaybackState'
 import { getBalenaDeviceName, getDefaultRouteIPAddress } from './utils'
@@ -62,7 +65,11 @@ async function init() {
   }
   await audioBlock.listen()
   await syncPlaybackStreams()
-  setInterval(() => { void syncPlaybackStreams() }, 10000).unref()
+  await syncSnapcastPlayback()
+  setInterval(() => {
+    void syncPlaybackStreams()
+    void syncSnapcastPlayback()
+  }, 10000).unref()
   await audioBlock.setVolume(constants.volume)
 
   // For multi room, allow cote to establish connections before sending fleet-sync
@@ -109,11 +116,13 @@ audioBlock.on('play', async (sink: any) => {
 audioBlock.on('sinkInput', (event: any) => {
   if (event.type === 'remove') {
     onPlaybackStreamRemoved(event.index)
+    void syncSnapcastPlayback()
     return
   }
   void audioBlock.getSinkInput(event.index)
     .then((stream: any) => onPlaybackStreamChanged(stream as PlaybackStream))
     .catch((error: Error) => console.error(`Failed to read PulseAudio stream ${event.index}: ${error.message}`))
+  void syncSnapcastPlayback()
 })
 
 async function syncPlaybackStreams(): Promise<void> {
@@ -123,6 +132,63 @@ async function syncPlaybackStreams(): Promise<void> {
   } catch (error) {
     console.error(`Failed to sync PulseAudio playback streams: ${error.message}`)
   }
+}
+
+async function syncSnapcastPlayback(): Promise<void> {
+  if (!config.isMultiRoomEnabled()) {
+    setSnapcastPlaybackState(false)
+    return
+  }
+
+  const host = String(config.multiroom.master || config.device.ip)
+  try {
+    const status = await getSnapcastStatus(host)
+    setSnapcastPlaybackState(snapcastStatusIsPlaying(status))
+  } catch (_error) {
+    setSnapcastPlaybackState(false)
+  }
+}
+
+function getSnapcastStatus(host: string): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const socket = net.connect(1705, host)
+    let buffer = ''
+    let settled = false
+
+    const finish = (callback: () => void) => {
+      if (settled) return
+      settled = true
+      socket.destroy()
+      callback()
+    }
+
+    socket.setTimeout(2000)
+    socket.once('connect', () => {
+      socket.write(JSON.stringify({ id: 1, jsonrpc: '2.0', method: 'Server.GetStatus' }) + '\n')
+    })
+    socket.on('data', (chunk: Buffer) => {
+      buffer += chunk.toString()
+      let newline = buffer.indexOf('\n')
+      while (newline >= 0) {
+        const line = buffer.slice(0, newline).trim()
+        buffer = buffer.slice(newline + 1)
+        if (line) {
+          try {
+            const message = JSON.parse(line)
+            if (message.id === 1) {
+              finish(() => resolve(message))
+              return
+            }
+          } catch (_error) {
+            // Ignore incomplete or unrelated JSON-RPC lines.
+          }
+        }
+        newline = buffer.indexOf('\n')
+      }
+    })
+    socket.once('timeout', () => finish(() => reject(new Error('Snapcast status timed out'))))
+    socket.once('error', (error: Error) => finish(() => reject(error)))
+  })
 }
 
 // Event: "fleet-update"

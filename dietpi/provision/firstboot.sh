@@ -7,12 +7,30 @@
 # Optional BS_TARBALL=/path/to/balena-sound-dietpi-X.tar.gz(+.sha256) installs a local release.
 set -uo pipefail
 
-BS_CONF="${BS_CONF:-/boot/balena-sound.conf}"
-LOG=/var/log/balena-sound-firstboot.log
-exec > >(tee -a "$LOG") 2>&1
+# /var/log may be tmpfs on DietPi, so keep the authoritative log on persistent storage.
+PERSISTENT_LOG=/var/lib/balena-sound-firstboot.log
+mkdir -p /var/lib
+if [[ -e /var/log/balena-sound-firstboot.log && ! -L /var/log/balena-sound-firstboot.log ]]; then
+  cat /var/log/balena-sound-firstboot.log >> "$PERSISTENT_LOG"
+  rm -f /var/log/balena-sound-firstboot.log
+fi
+touch "$PERSISTENT_LOG"
+chmod 600 "$PERSISTENT_LOG"
+ln -sfn "$PERSISTENT_LOG" /var/log/balena-sound-firstboot.log
+exec > >(tee -a "$PERSISTENT_LOG") 2>&1
 echo "=== balenaSound provisioning $(date -Is) ==="
 
-[[ -f "$BS_CONF" ]] || { echo "Missing $BS_CONF"; exit 1; }
+# DietPi may mount the SD boot partition at /boot or /boot/firmware, depending on image.
+if [[ -z "${BS_CONF:-}" ]]; then
+  if [[ -f /boot/balena-sound.conf ]]; then
+    BS_CONF=/boot/balena-sound.conf
+  elif [[ -f /boot/firmware/balena-sound.conf ]]; then
+    BS_CONF=/boot/firmware/balena-sound.conf
+  else
+    BS_CONF=/boot/balena-sound.conf
+  fi
+fi
+[[ -f "$BS_CONF" ]] || { echo "Missing $BS_CONF (checked /boot and /boot/firmware)"; exit 1; }
 KEYS=()
 # Parse KEY=value literally (never executed): keys/passwords may contain | $ & spaces quotes
 while IFS= read -r line || [[ -n "$line" ]]; do
